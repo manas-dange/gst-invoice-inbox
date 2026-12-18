@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Monthly Purchase Register — GST Invoice Inbox{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <div>
+    <a href="/?client_id={{ client.id }}&fy_id={{ fy.id }}">&larr; Back to Inbox</a>
+    <h2 style="margin: 6px 0 0 0;">Monthly Purchase Register — {{ client.name }} (FY {{ fy.label }})</h2>
+  </div>
+  <div class="actions-row">
+    <a href="/export/register-csv?client_id={{ client.id }}&fy_id={{ fy.id }}" class="btn btn-secondary">Download Register CSV</a>
+    <a href="/export/csv?client_id={{ client.id }}&fy_id={{ fy.id }}" class="btn btn-secondary">Download Invoices CSV</a>
+    <a href="/export/tally-xml?client_id={{ client.id }}&fy_id={{ fy.id }}" class="btn">Download Tally XML</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Month-wise Summary (Approved Invoices Only)</h3>
+  {% if register.months %}
+  <table>
+    <thead>
+      <tr>
+        <th>Month</th>
+        <th>Invoices</th>
+        <th>Taxable Value</th>
+        <th>CGST</th>
+        <th>SGST</th>
+        <th>IGST</th>
+        <th>Grand Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in register.months %}
+      <tr>
+        <td><strong>{{ m.month }}</strong></td>
+        <td>{{ m.invoice_count }}</td>
+        <td>₹ {{ "%.2f"|format(m.taxable_value) }}</td>
+        <td>₹ {{ "%.2f"|format(m.cgst_amount) }}</td>
+        <td>₹ {{ "%.2f"|format(m.sgst_amount) }}</td>
+        <td>₹ {{ "%.2f"|format(m.igst_amount) }}</td>
+        <td><strong>₹ {{ "%.2f"|format(m.total_amount) }}</strong></td>
+      </tr>
+      {% endfor %}
+      <tr style="background: #f9fafb; font-weight: 700;">
+        <td>GRAND TOTAL</td>
+        <td>{{ register.grand_total.invoice_count }}</td>
+        <td>₹ {{ "%.2f"|format(register.grand_total.taxable_value) }}</td>
+        <td>₹ {{ "%.2f"|format(register.grand_total.cgst_amount) }}</td>
+        <td>₹ {{ "%.2f"|format(register.grand_total.sgst_amount) }}</td>
+        <td>₹ {{ "%.2f"|format(register.grand_total.igst_amount) }}</td>
+        <td>₹ {{ "%.2f"|format(register.grand_total.total_amount) }}</td>
+      </tr>
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color: var(--muted);">No approved invoices yet for this client and financial year.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Approved Invoices Included ({{ register.invoices|length }})</h3>
+  {% if register.invoices %}
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Invoice No</th>
+        <th>Supplier</th>
+        <th>Supplier GSTIN</th>
+        <th>Taxable</th>
+        <th>CGST</th>
+        <th>SGST</th>
+        <th>IGST</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in register.invoices %}
+      <tr>
+        <td>{{ inv.invoice_date }}</td>
+        <td><a href="/invoices/{{ inv.id }}">{{ inv.invoice_number }}</a></td>
+        <td>{{ inv.supplier_name }}</td>
+        <td><code>{{ inv.supplier_gstin }}</code></td>
+        <td>{{ "%.2f"|format(inv.taxable_value) }}</td>
+        <td>{{ "%.2f"|format(inv.cgst_amount) }}</td>
+        <td>{{ "%.2f"|format(inv.sgst_amount) }}</td>
+        <td>{{ "%.2f"|format(inv.igst_amount) }}</td>
+        <td>{{ "%.2f"|format(inv.total_amount) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color: var(--muted);">Approve invoices from the review queue to include them in the purchase register.</p>
+  {% endif %}
+</div>
+{% endblock %}

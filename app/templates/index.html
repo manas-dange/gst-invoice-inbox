@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Inbox — GST Invoice Inbox{% endblock %}
+
+{% block content %}
+{% if msg %}
+  <div class="alert alert-info">{{ msg }}</div>
+{% endif %}
+
+<div class="stats-grid">
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}" class="stat-card {% if not status_filter %}active{% endif %}">
+    <div class="stat-label">All Invoices</div>
+    <div class="stat-value">{{ total_count }}</div>
+  </a>
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}&status=needs_review" class="stat-card {% if status_filter == 'needs_review' %}active{% endif %}">
+    <div class="stat-label">Needs Review</div>
+    <div class="stat-value" style="color: #b91c1c;">{{ counts.needs_review }}</div>
+  </a>
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}&status=uploaded" class="stat-card {% if status_filter == 'uploaded' %}active{% endif %}">
+    <div class="stat-label">Ready (Clean)</div>
+    <div class="stat-value" style="color: #1f5eff;">{{ counts.uploaded }}</div>
+  </a>
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}&status=approved" class="stat-card {% if status_filter == 'approved' %}active{% endif %}">
+    <div class="stat-label">Approved</div>
+    <div class="stat-value" style="color: #15803d;">{{ counts.approved }}</div>
+  </a>
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}&status=rejected" class="stat-card {% if status_filter == 'rejected' %}active{% endif %}">
+    <div class="stat-label">Rejected</div>
+    <div class="stat-value" style="color: #6b7280;">{{ counts.rejected }}</div>
+  </a>
+  <a href="/?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}&status=error" class="stat-card {% if status_filter == 'error' %}active{% endif %}">
+    <div class="stat-label">Errors</div>
+    <div class="stat-value" style="color: #991b1b;">{{ counts.error }}</div>
+  </a>
+</div>
+
+<div class="card">
+  <h2>Upload Purchase Invoices (PDF / Scan / Photo)</h2>
+  <form action="/upload" method="post" enctype="multipart/form-data" class="form-row">
+    <div class="field">
+      <label for="client_id">Client</label>
+      <select name="client_id" id="client_id" onchange="window.location='/?client_id=' + this.value">
+        {% for c in clients %}
+          <option value="{{ c.id }}" {% if c.id == selected_client_id %}selected{% endif %}>
+            {{ c.name }} ({{ c.gstin }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="fy_id">Financial Year</label>
+      <select name="fy_id" id="fy_id">
+        {% for fy in fys %}
+          <option value="{{ fy.id }}" {% if fy.id == selected_fy_id %}selected{% endif %}>{{ fy.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="files">Invoice File(s)</label>
+      <input type="file" name="files" id="files" accept=".pdf,.png,.jpg,.jpeg" multiple required />
+    </div>
+
+    <button type="submit" class="btn">Upload &amp; Validate</button>
+  </form>
+
+  {% if watch_enabled and fys %}
+  <form action="/watch/scan" method="post" style="margin-top: 12px;">
+    <input type="hidden" name="client_id" value="{{ selected_client_id }}" />
+    <input type="hidden" name="fy_id" value="{{ selected_fy_id }}" />
+    <button type="submit" class="btn btn-secondary">Scan Watched Folder</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <h3 style="margin: 0;">Client Invoices {% if status_filter %}({{ status_filter }}){% endif %}</h3>
+    {% if selected_client_id and selected_fy_id %}
+    <div class="actions-row">
+      {% if counts.uploaded > 0 %}
+      <form action="/invoices/approve-clean" method="post" style="margin: 0;">
+        <input type="hidden" name="client_id" value="{{ selected_client_id }}" />
+        <input type="hidden" name="fy_id" value="{{ selected_fy_id }}" />
+        <button type="submit" class="btn btn-success">Approve {{ counts.uploaded }} Clean</button>
+      </form>
+      {% endif %}
+      <a href="/export/csv?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}" class="btn btn-secondary">Export CSV</a>
+      <a href="/export/tally-xml?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}" class="btn btn-secondary">Export Tally XML</a>
+      <a href="/register?client_id={{ selected_client_id }}&fy_id={{ selected_fy_id }}" class="btn">Monthly Register</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if invoices %}
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Invoice No</th>
+        <th>Date</th>
+        <th>Supplier</th>
+        <th>Supplier GSTIN</th>
+        <th>Total (INR)</th>
+        <th>Status</th>
+        <th>Issues</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td>#{{ inv.id }}</td>
+        <td>{{ inv.invoice_number or "—" }}</td>
+        <td>{{ inv.invoice_date or "—" }}</td>
+        <td>{{ inv.supplier_name or "—" }}</td>
+        <td><code>{{ inv.supplier_gstin or "—" }}</code></td>
+        <td>{{ "%.2f"|format(inv.total_amount) }}</td>
+        <td>
+          {% if inv.status == 'needs_review' or inv.status == 'error' %}
+            <span class="badge badge-error">{{ inv.status }}</span>
+          {% elif inv.status == 'approved' %}
+            <span class="badge badge-ok">{{ inv.status }}</span>
+          {% elif inv.status == 'rejected' %}
+            <span class="badge badge-warn">{{ inv.status }}</span>
+          {% else %}
+            <span class="badge">{{ inv.status }}</span>
+          {% endif %}
+        </td>
+        <td>{{ inv.error_count }}</td>
+        <td><a href="/invoices/{{ inv.id }}">Review</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color: var(--muted);">No invoices match this filter yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

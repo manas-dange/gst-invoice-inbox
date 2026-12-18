@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Review Invoice #{{ invoice.id }} — GST Invoice Inbox{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+  <a href="/?client_id={{ invoice.client_id }}&fy_id={{ invoice.fy_id }}">&larr; Back to Inbox</a>
+  <span style="font-size: 13px; color: var(--muted);">Client: <strong>{{ invoice.client_name }}</strong> ({{ invoice.client_gstin }})</span>
+</div>
+
+{% if msg %}
+  <div class="alert alert-info">{{ msg }}</div>
+{% endif %}
+
+<div class="split-view">
+  <div class="card">
+    <h3>Source Document: {{ invoice.filename }}</h3>
+    {% if invoice.file_type == "pdf" %}
+      <iframe class="doc-frame" src="/documents/{{ invoice.document_id }}/file"></iframe>
+    {% else %}
+      <img src="/documents/{{ invoice.document_id }}/file" alt="Invoice Document" style="max-width: 100%; border: 1px solid var(--border); border-radius: 6px;" />
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h3 style="margin: 0;">Review &amp; Edit Fields</h3>
+      <span class="badge {% if invoice.status in ['needs_review', 'error'] %}badge-error{% elif invoice.status == 'approved' %}badge-ok{% elif invoice.status == 'rejected' %}badge-warn{% endif %}">
+        {{ invoice.status }} · {{ (invoice.confidence * 100)|int }}% conf
+      </span>
+    </div>
+
+    {% if invoice.error_message %}
+      <div class="alert alert-error">Extraction Error: {{ invoice.error_message }}</div>
+    {% endif %}
+
+    <form action="/invoices/{{ invoice.id }}/update" method="post">
+      <div class="edit-grid">
+        <div class="field">
+          <label for="supplier_name">Supplier Name</label>
+          <input type="text" id="supplier_name" name="supplier_name" value="{{ invoice.supplier_name }}" />
+        </div>
+        <div class="field">
+          <label for="supplier_gstin">Supplier GSTIN</label>
+          <input type="text" id="supplier_gstin" name="supplier_gstin" value="{{ invoice.supplier_gstin }}" maxlength="15" />
+        </div>
+        <div class="field">
+          <label for="invoice_number">Invoice Number</label>
+          <input type="text" id="invoice_number" name="invoice_number" value="{{ invoice.invoice_number }}" />
+        </div>
+        <div class="field">
+          <label for="invoice_date">Invoice Date (YYYY-MM-DD)</label>
+          <input type="text" id="invoice_date" name="invoice_date" value="{{ invoice.invoice_date }}" />
+        </div>
+        <div class="field">
+          <label for="place_of_supply">Place of Supply (2-digit State)</label>
+          <input type="text" id="place_of_supply" name="place_of_supply" value="{{ invoice.place_of_supply }}" maxlength="2" />
+        </div>
+        <div class="field">
+          <label for="is_reverse_charge">Reverse Charge</label>
+          <select id="is_reverse_charge" name="is_reverse_charge">
+            <option value="0" {% if not invoice.is_reverse_charge %}selected{% endif %}>No</option>
+            <option value="1" {% if invoice.is_reverse_charge %}selected{% endif %}>Yes</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="taxable_value">Taxable Value (INR)</label>
+          <input type="number" step="0.01" id="taxable_value" name="taxable_value" value="{{ "%.2f"|format(invoice.taxable_value) }}" />
+        </div>
+        <div class="field">
+          <label for="cgst_amount">CGST (INR)</label>
+          <input type="number" step="0.01" id="cgst_amount" name="cgst_amount" value="{{ "%.2f"|format(invoice.cgst_amount) }}" />
+        </div>
+        <div class="field">
+          <label for="sgst_amount">SGST (INR)</label>
+          <input type="number" step="0.01" id="sgst_amount" name="sgst_amount" value="{{ "%.2f"|format(invoice.sgst_amount) }}" />
+        </div>
+        <div class="field">
+          <label for="igst_amount">IGST (INR)</label>
+          <input type="number" step="0.01" id="igst_amount" name="igst_amount" value="{{ "%.2f"|format(invoice.igst_amount) }}" />
+        </div>
+        <div class="field">
+          <label for="total_amount">Grand Total (INR)</label>
+          <input type="number" step="0.01" id="total_amount" name="total_amount" value="{{ "%.2f"|format(invoice.total_amount) }}" />
+        </div>
+        <div class="field">
+          <label>Extraction Source</label>
+          <input type="text" value="{{ invoice.extraction_source }}" disabled />
+        </div>
+      </div>
+
+      <div class="actions-row" style="margin-bottom: 18px;">
+        <button type="submit" class="btn">Save &amp; Re-validate</button>
+      </div>
+    </form>
+
+    <div class="actions-row" style="margin-bottom: 20px;">
+      <form action="/invoices/{{ invoice.id }}/approve" method="post" style="margin: 0;">
+        <button type="submit" class="btn btn-success">Approve for Export</button>
+      </form>
+      <form action="/invoices/{{ invoice.id }}/reject" method="post" style="margin: 0;">
+        <button type="submit" class="btn btn-danger">Reject Invoice</button>
+      </form>
+    </div>
+
+    <h4>GST Validation Rules</h4>
+    <div class="rule-list">
+      {% for vr in validations %}
+      <div class="rule-item {% if vr.passed %}pass{% else %}fail{% endif %}">
+        <strong>{{ "PASS" if vr.passed else "FAIL" }} · {{ vr.rule_code }}</strong>
+        <div>{{ vr.message }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h4>Line Items ({{ line_items|length }})</h4>
+    {% if line_items %}
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>HSN</th>
+          <th>Qty</th>
+          <th>Taxable</th>
+          <th>GST%</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in line_items %}
+        <tr>
+          <td>{{ item.description }}</td>
+          <td>{{ item.hsn_sac }}</td>
+          <td>{{ "%.0f"|format(item.quantity) }}</td>
+          <td>{{ "%.2f"|format(item.taxable_value) }}</td>
+          <td>{{ "%.0f"|format(item.tax_rate) }}%</td>
+          <td>{{ "%.2f"|format(item.total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p style="color: var(--muted);">No line items parsed.</p>
+    {% endif %}
+
+    <h4 style="margin-top: 20px;">Audit Log ({{ audit_logs|length }})</h4>
+    {% if audit_logs %}
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Field</th>
+          <th>Old &rarr; New</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in audit_logs %}
+        <tr>
+          <td style="font-size: 12px;">{{ log.created_at }}</td>
+          <td>{{ log.actor }}</td>
+          <td>{{ log.action }}</td>
+          <td><code>{{ log.field_name }}</code></td>
+          <td>{{ log.old_value }} &rarr; <strong>{{ log.new_value }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p style="color: var(--muted);">No edits or status changes recorded yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

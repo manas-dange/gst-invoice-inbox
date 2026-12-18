@@ -1,0 +1,17 @@
+services:
+  gst-inbox:
+    build: .
+    ports:
+      - "8001:8000"
+    environment:
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-change-me-in-production}
+      - DATABASE_PATH=/app/data/gst_inbox.db
+      - UPLOAD_DIR=/app/data/uploads
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+    volumes:
+      - gst_data:/app/data
+
+volumes:
+  gst_data:

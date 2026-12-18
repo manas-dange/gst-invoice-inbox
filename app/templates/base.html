@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}GST Invoice Inbox{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="/">GST Invoice Inbox</a>
+    <div style="display: flex; align-items: center; gap: 16px; font-size: 13px; color: #d1d5db;">
+      {% if user %}
+        <span>{{ user.full_name }} (<code>{{ user.username }}</code> · {{ user.role }})</span>
+        <form action="/logout" method="post" style="margin: 0;">
+          <button type="submit" style="background: transparent; border: 1px solid #4b5563; color: #fff; padding: 4px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;">
+            Sign Out
+          </button>
+        </form>
+      {% else %}
+        <span style="color: #9ca3af;">CA Firm Purchase Invoice Workbench</span>
+      {% endif %}
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
